@@ -1,0 +1,48 @@
+# Secrets & Environment Files
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Virtual Environments
+.venv/
+.venv*/
+venv/
+
+# Heavy ML Models, TRT Engines & Caches
+models/
+engines/
+*.pt
+*.pth
+*.onnx
+*.engine
+*.safetensors
+*.bin
+
+# Heavy Data, Media & Test Fixtures
+data/
+third_party/
+temp_sam3_batch/output/
+tests/data/
+tests/output/
+annotation_editor/dataset/
+*.insv
+*.pcd
+*.mp4
+*.avi
+*.mov
+*.npy
+*.npz
+*.zip
+
+# Compiled SDK Binaries
+insta360SDK/testSDK
+insta360SDK/testSDKDemo
+
+# Caches & Logs
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.cache/
+logs/
+*.log

@@ -1,0 +1,14 @@
+diff --git a/tests/test_phase4_frames_server.py b/tests/test_phase4_frames_server.py
+index 26c6207..96ffb5b 100644
+--- a/tests/test_phase4_frames_server.py
++++ b/tests/test_phase4_frames_server.py
+@@ -115,7 +115,9 @@ def test_server_static_clean_and_point_payload(tmp_path, monkeypatch):
+     # Mount clean_processed static files on app if not mounted
+     from fastapi.staticfiles import StaticFiles
+     clean_root = root / "Clean_processed"
++    server.app.router.routes = [r for r in server.app.router.routes if getattr(r, "path", "") != "/api/local-files/clean_processed"]
+     server.app.mount("/api/local-files/clean_processed", StaticFiles(directory=str(clean_root)), name="test_clean")
++    server.app.middleware_stack = server.app.build_middleware_stack()
+ 
+     client = TestClient(server.app)
+ 

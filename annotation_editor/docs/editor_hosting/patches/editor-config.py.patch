@@ -1,0 +1,46 @@
+diff --git a/editor/config.py b/editor/config.py
+index a6faaec..f1a1ef7 100644
+--- a/editor/config.py
++++ b/editor/config.py
+@@ -61,6 +61,41 @@ RAW_FRAMES_SUBDIR: str = (
+ HOST: str = os.environ.get("HOST", "127.0.0.1").strip() or "127.0.0.1"
+ PORT: int = int(os.environ.get("PORT", "5000"))
+ 
++# ---------------------------------------------------------------------------
++# URL prefix  (set to /editor when running behind the FastAPI reverse proxy)
++# ---------------------------------------------------------------------------
++
++def _normalize_prefix(raw: str) -> str:
++    """Return a prefix that is either '' or starts with '/' and has no trailing '/'."""
++    p = raw.strip()
++    if not p:
++        return ""
++    if not p.startswith("/"):
++        p = "/" + p
++    return p.rstrip("/")
++
++
++EDITOR_URL_PREFIX: str = _normalize_prefix(os.environ.get("EDITOR_URL_PREFIX", ""))
++
++# ---------------------------------------------------------------------------
++# Workspace and storage settings
++# ---------------------------------------------------------------------------
++
++def _workspace_dir() -> Path:
++    """Return EDITOR_WORKSPACE_DIR, defaulting to Clean_processed/.workspace."""
++    raw = os.environ.get("EDITOR_WORKSPACE_DIR", "").strip()
++    if raw:
++        return Path(raw)
++    r = _load_root_dir()
++    if r is not None:
++        return r / "Clean_processed" / ".workspace"
++    return Path("/tmp/editor_ws")
++
++
++EDITOR_WORKSPACE_DIR: Path = _workspace_dir()
++STORAGE_PREFLIGHT: bool = os.environ.get("STORAGE_PREFLIGHT", "true").strip().lower() not in ("false", "0", "no")
++STORAGE_WRITE_CHECK_FILE: str = os.environ.get("STORAGE_WRITE_CHECK_FILE", "")
++
+ # ---------------------------------------------------------------------------
+ # Survey number parsing
+ # ---------------------------------------------------------------------------

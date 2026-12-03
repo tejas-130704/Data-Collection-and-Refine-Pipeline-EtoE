@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="pipeline-prefix" content="__PREFIX__">
+<title>Pipeline Control</title>
+<link rel="stylesheet" href="__PREFIX__/static/style.css">
+</head>
+<body>
+<header id="top">
+  <a class="brand" href="#/">Pipeline Control</a>
+  <nav><a href="#/">Surveys</a><a href="#/new">+ New survey</a><a href="http://127.0.0.1:5000/" target="_blank" style="margin-left:14px;color:#38bdf8;text-decoration:none">✏ Annotation Editor ↗</a></nav>
+  <div class="spacer"></div>
+  <button id="btn-trash" class="ghost">Trash</button>
+  <button id="btn-jobs" class="ghost"><span id="job-dot" class="dot"></span><span id="job-label">Jobs</span></button>
+</header>
+<main id="root"></main>
+<div id="modal-host"></div>
+<div id="toast"></div>
+<script type="module" src="__PREFIX__/static/app.js"></script>
+</body>
+</html>

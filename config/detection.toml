@@ -1,0 +1,96 @@
+# Detection configuration - the ONE file to edit for what is detected and how.
+# Read by the setup script, the worker and the pipeline stage.
+
+[model]
+imgsz = 1008              # input size, divisible by 14. Engines are built for this value.
+checkpoint = "sam3.pt"    # stored in models/ (downloaded by setup; gated on Hugging Face)
+
+[engine]
+backbone = "trt"          # "trt" (fast, needs one-time engine build) | "pytorch"
+enc_dec = "trt"           # "trt" (boxes only)                       | "pytorch"
+max_classes = 4           # batch size the enc-dec engine is built for. More classes than this
+                          # are processed in chunks of this size; the backbone still runs ONCE per image.
+
+[inference]
+nms_iou = 0.7             # per-class NMS IoU
+per_class_nms = true
+warmup = 3                # dummy runs before the first real frame
+
+[filter]
+enabled = true                # post-detection 2D bounding-box filtering
+
+[output]
+annotated_frames = true   # write annotated JPGs into <job>/frames/
+jpeg_quality = 92
+box_width = 2
+image_extensions = [".jpg", ".jpeg", ".png", ".bmp"]
+
+# One table per class. group decides where it goes in the JSON:
+#   "surrounding" | "road_object" | "road_surface"
+# threshold = minimum score for that class.
+
+[classes.tree]
+prompt = "tree"
+threshold = 0.60
+color = [34, 139, 34]
+group = "surrounding"
+
+[classes.electricity_pole]
+prompt = "electricity utility pole"
+threshold = 0.65
+color = [128, 128, 128]
+group = "surrounding"
+
+[classes.street_light_pole]
+prompt = "street light pole"
+threshold = 0.65
+color = [255, 215, 0]
+group = "surrounding"
+
+[classes.hoarding]
+prompt = "hoarding"
+threshold = 0.60
+color = [255, 140, 0]
+group = "surrounding"
+
+[classes.shop]
+prompt = "shop"
+threshold = 0.60
+color = [255, 105, 180]
+group = "surrounding"
+
+[classes.building]
+prompt = "building"
+threshold = 0.56
+color = [70, 130, 180]
+group = "surrounding"
+
+[classes.flyover]
+prompt = "flyover"
+threshold = 0.90
+color = [138, 43, 226]
+group = "surrounding"
+
+[classes.traffic_light]
+prompt = "traffic light"
+threshold = 0.75
+color = [50, 205, 50]
+group = "surrounding"
+
+[classes.road]
+prompt = "road"
+threshold = 0.50
+color = [105, 105, 105]
+group = "road_surface"
+
+[classes.pothole]
+prompt = "pothole"
+threshold = 0.65
+color = [220, 20, 60]
+group = "road_object"
+
+[classes.manhole]
+prompt = "manhole"
+threshold = 0.70
+color = [0, 191, 255]
+group = "road_object"

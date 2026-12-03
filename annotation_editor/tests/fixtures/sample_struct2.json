@@ -1,0 +1,75 @@
+{
+  "folder": "sample_dataset",
+  "num_frames": 2,
+  "metadata": {
+    "class_configuration": {
+      "tree": 0.5,
+      "building": 0.56,
+      "road": 0.5,
+      "pothole": 0.65
+    }
+  },
+  "frames": [
+    {
+      "frame": "frame_000000.jpg",
+      "class_count": { "tree": 2, "road": 1 },
+      "detections": {
+        "surrounding": [
+          {
+            "label": "tree",
+            "count": 2,
+            "instances": [
+              { "id": 1, "score": 0.77, "box_xyxy": [100, 200, 150, 280] },
+              { "id": 2, "score": 0.82, "box_xyxy": [300, 210, 360, 290] }
+            ]
+          }
+        ],
+        "road": {
+          "objects": [
+            {
+              "label": "pothole",
+              "count": 1,
+              "instances": [
+                { "id": 1, "score": 0.8, "box_xyxy": [400, 500, 450, 540] }
+              ]
+            }
+          ],
+          "surface": [
+            { "label": "road", "score": 0.98, "box_xyxy": [200, 550, 800, 620] }
+          ],
+          "geometry": {
+            "line_xyxy": [289, 579, 851, 579],
+            "width_m": 4.0,
+            "encroachment": false
+          }
+        }
+      }
+    },
+    {
+      "frame": "frame_000001.jpg",
+      "class_count": { "building": 1 },
+      "detections": {
+        "surrounding": [
+          {
+            "label": "building",
+            "count": 1,
+            "instances": [
+              { "id": 1, "score": 0.91, "box_xyxy": [500, 300, 700, 500] }
+            ]
+          }
+        ],
+        "road": {
+          "objects": [],
+          "surface": [
+            { "label": "unpaved_road", "score": 0.89, "box_xyxy": [150, 560, 850, 630] }
+          ],
+          "geometry": {
+            "line_xyxy": [300, 580, 820, 580],
+            "width_m": 3.5,
+            "encroachment": true
+          }
+        }
+      }
+    }
+  ]
+}

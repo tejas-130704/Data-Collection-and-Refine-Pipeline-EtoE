@@ -1,0 +1,9 @@
+diff --git a/editor/requirements.txt b/editor/requirements.txt
+index 23237dc..fd4d36a 100644
+--- a/editor/requirements.txt
++++ b/editor/requirements.txt
+@@ -4,3 +4,4 @@ Pillow>=10.0.0
+ numpy>=1.24.0
+ pytest>=7.0.0
+ python-dotenv>=1.0.0
++gunicorn>=21.0.0

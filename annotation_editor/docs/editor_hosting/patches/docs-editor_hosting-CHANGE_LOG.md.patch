@@ -1,0 +1,84 @@
+diff --git a/docs/editor_hosting/CHANGE_LOG.md b/docs/editor_hosting/CHANGE_LOG.md
+new file mode 100644
+index 0000000..1f6596a
+--- /dev/null
++++ b/docs/editor_hosting/CHANGE_LOG.md
+@@ -0,0 +1,78 @@
++# Change Log: Annotation Editor Hosting
++
++This document records each commit and change made while integrating the Flask Annotation Editor behind the FastAPI reverse proxy under `/editor`.
++
++---
++
++## [Phase 0 & 1] - 2026-10-21
++- **Timestamp:** 2026-10-21T12:16:29+05:30
++- **Phase:** Phase 0 & Phase 1: Baseline and placement
++- **Commit Hash:** `01a60cf` (tagged `baseline-editor`)
++- **Files Touched:**
++  - `editor/` (placed top-level in repository next to `backend/` and `frontend/`)
++  - `docs/EDITOR_HOSTING_AGENT_PROMPT.md`
++- **What Changed and Why:** Placed the original, untouched annotation editor in `editor/` and created baseline commit on branch `feature/editor-hosting`.
++- **Result:** `SUCCESS` - All 40 existing tests pass via `editor/.venv/bin/pytest editor/tests` in 0.26s.
++
++## [Phase 2 & 3] - 2026-10-21
++- **Timestamp:** 2026-10-21T12:43:00+05:30
++- **Phase:** Phase 2 (URL prefix support) & Phase 3 (Production entrypoint & healthz) & Phase 5b (storage preflight & post-write verify)
++- **Files Touched:**
++  - `editor/config.py`
++  - `editor/app.py`
++  - `editor/parser/annotation_parser.py`
++  - `editor/requirements.txt`
++  - `editor/Dockerfile`
++  - `editor/static/css/style.css`
++  - `editor/static/js/editor.js`
++  - `editor/static/js/surveys.js`
++  - `editor/templates/index.html`
++  - `editor/tests/test_hosting.py`
++- **What Changed and Why:**
++  - Added `EDITOR_URL_PREFIX`, `EDITOR_WORKSPACE_DIR`, `STORAGE_PREFLIGHT`, and `STORAGE_WRITE_CHECK_FILE` configuration support.
++  - Added `apiUrl(path)` helper in `editor.js` and `surveys.js` and replaced all hardcoded `/api/` calls and frame image URLs.
++  - Template `index.html` sets `window.EDITOR_BASE` and prefixes `/static/` paths.
++  - Added `gunicorn` to `requirements.txt` and created production `editor/Dockerfile` (1 worker, 8 threads, timeout 300).
++  - Added `/healthz` endpoint returning `status` and `storage_writable` check.
++  - Implemented storage preflight self-test and UI warning banner on storage failure.
++  - Implemented post-write re-read and parse verification in `AnnotationParser.write_json`.
++  - Added comprehensive test suite in `editor/tests/test_hosting.py`.
++- **Result:** `SUCCESS` - All 46 tests pass in 0.33s.
++
++## [Phase 4] - 2026-10-21
++- **Timestamp:** 2026-10-21T12:50:00+05:30
++- **Phase:** Phase 4 (Reverse-proxy route in backend and health endpoint)
++- **Files Touched:**
++  - `backend/editor_proxy.py` (new)
++  - `backend/server.py`
++  - `tests/test_editor_proxy.py` (new)
++  - `tests/test_phase4_frames_server.py`
++- **What Changed and Why:**
++  - Created `backend/editor_proxy.py` implementing the reverse proxy router for `/editor` and `/editor/{path:path}`.
++  - Implemented admin authorization verification via session cookie or bearer token, redirecting browser requests (302) to login and API requests to 401.
++  - Added path traversal prevention (rejecting `..` and `\`).
++  - Implemented streaming proxying with hop-by-hop header removal, admin cookie stripping, and `X-Forwarded-*` / `X-Admin-Id` header injection.
++  - Added shared `httpx.AsyncClient` lifespan management and upstream error handling (502 / 504).
++  - Updated `backend/server.py` to include `editor_proxy.router`, lifecycle client cleanup, and added `editor` and `storage` blocks to `/health`.
++  - Added unit and integration tests in `tests/test_editor_proxy.py`.
++- **Result:** `SUCCESS` - All 30 tests in `tests/` pass in 0.67s.
++
++## [Phase 5 & 6] - 2026-10-21
++- **Timestamp:** 2026-10-21T12:54:00+05:30
++- **Phase:** Phase 5 (Compose, dev scripts) & Phase 6 (Frontend link & Dockerfile) & Phase 5b (GCP scripts)
++- **Files Touched:**
++  - `docker-compose.yml` (new)
++  - `frontend/Dockerfile`
++  - `frontend/src/pages/AdminPanel.js`
++  - `scripts/dev.sh` (new)
++  - `scripts/dev.ps1` (new)
++  - `scripts/gcp/setup_storage_iam.sh` (new)
++  - `scripts/gcp/deploy_commands.md` (new)
++- **What Changed and Why:**
++  - Added `docker-compose.yml` linking private `editor` (1 worker, 8 threads, internal network only), `backend`, and `frontend`.
++  - Added one-command development start scripts `scripts/dev.sh` (Linux/macOS) and `scripts/dev.ps1` (Windows PowerShell).
++  - Added "Annotation Editor" link button in `AdminPanel.js` targeting `${REACT_APP_BACKEND_URL}/editor/` in a new tab.
++  - Added `ARG REACT_APP_EDITOR_URL` to `frontend/Dockerfile`.
++  - Created idempotent least-privilege IAM configuration script `scripts/gcp/setup_storage_iam.sh` with dry-run support.
++  - Created `scripts/gcp/deploy_commands.md` documenting Cloud Run container deployment and Cloud Storage FUSE mount configurations.
++- **Result:** `SUCCESS` - Dry run validated, frontend builds/syntax valid, all backend and editor tests passing.

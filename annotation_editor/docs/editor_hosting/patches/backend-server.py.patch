@@ -1,0 +1,88 @@
+diff --git a/backend/server.py b/backend/server.py
+index 4f5b198..194d256 100644
+--- a/backend/server.py
++++ b/backend/server.py
+@@ -19,6 +19,7 @@ from urllib.parse import urlencode
+ from dotenv import load_dotenv
+ 
+ import clean_overlay
++import editor_proxy
+ 
+ ROOT_DIR = Path(__file__).resolve().parent
+ # Never let a local .env override platform env (Cloud Run, K8s): those must win.
+@@ -589,6 +590,7 @@ async def lifespan(app: FastAPI):
+             await warm_task
+         except asyncio.CancelledError:
+             pass
++    await editor_proxy.close_client()
+     await engine.dispose()
+ 
+ 
+@@ -619,7 +621,8 @@ class DbSessionMiddleware:
+             await self.app(scope, receive, send)
+             return
+         path = scope.get("path", "")
+-        if not path.startswith("/api") or path.startswith("/api/local-files"):
++        needs_db = (path.startswith("/api") and not path.startswith("/api/local-files")) or path.startswith("/editor")
++        if not needs_db:
+             await self.app(scope, receive, send)
+             return
+         async with AsyncSessionLocal() as session:
+@@ -884,9 +887,16 @@ async def google_callback(request: Request):
+         raise HTTPException(status_code=401, detail="Missing Google id_token")
+ 
+     try:
+-        id_info = id_token.verify_oauth2_token(
++        import requests
++        session_req = requests.Session()
++        class TimeoutRequest(google_requests.Request):
++            def __call__(self, url, method="GET", body=None, headers=None, timeout=5, **kwargs):
++                return super().__call__(url, method=method, body=body, headers=headers, timeout=timeout, **kwargs)
++
++        id_info = await asyncio.to_thread(
++            id_token.verify_oauth2_token,
+             raw_id_token,
+-            google_requests.Request(),
++            TimeoutRequest(session=session_req),
+             GOOGLE_CLIENT_ID,
+         )
+     except Exception as exc:
+@@ -2929,12 +2939,25 @@ async def test_login(response: Response, request: Request):
+ 
+ # Include the router
+ app.include_router(api_router)
++app.include_router(editor_proxy.router)
+ 
+ 
+ @app.get("/health", tags=["health"])
+ async def liveness():
+     """Process is up (no database). Use for uptime checks and Cloud Run/browser probes."""
+     clean_dir = clean_overlay.clean_root(SURVEY_DATA_ROOT)
++    editor_health = await editor_proxy.check_editor_health()
++
++    data_root_exists = SURVEY_DATA_ROOT.is_dir()
++    clean_exists = clean_dir.is_dir()
++    readable = False
++    if data_root_exists:
++        try:
++            os.listdir(SURVEY_DATA_ROOT)
++            readable = True
++        except Exception:
++            readable = False
++
+     payload: Dict[str, Any] = {
+         "status": "ok",
+         "service": "drishti-api",
+@@ -2942,6 +2965,12 @@ async def liveness():
+         "clean_processed": clean_dir.is_dir(),
+         "clean_processed_enabled": clean_overlay.enabled(),
+         "use_clean_frames": clean_overlay.use_clean_frames(),
++        "editor": editor_health,
++        "storage": {
++            "data_root_exists": data_root_exists,
++            "clean_processed_exists": clean_exists,
++            "readable": readable,
++        },
+     }
+     if (os.environ.get("SURVEY_DATA_ROOT") or "").strip():
+         root = SURVEY_DATA_ROOT

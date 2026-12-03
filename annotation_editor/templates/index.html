@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Annotation Editor – Survey List</title>
+  <meta name="description"
+    content="Panoramic annotation editor with survey management. Select a survey to begin editing.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ prefix }}/static/css/style.css">
+  <script>
+    (function () {
+      try {
+        const saved = localStorage.getItem('editor-theme');
+        if (saved === 'dark') {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        } else {
+          document.documentElement.setAttribute('data-theme', 'light');
+        }
+      } catch (e) { }
+    })();
+  </script>
+</head>
+
+<body>
+
+  <!-- ── Survey List Screen ───────────────────────────────────────────────── -->
+  <div id="survey-screen">
+    <header class="survey-header">
+      <div class="survey-header-left">
+        <div class="brand-line">
+          <span class="brand-badge">360°</span>
+          <h1 class="app-title-large">Annotation Editor</h1>
+        </div>
+        <div class="survey-meta-line">
+          <span id="survey-root-label" class="survey-root-label">Scanning surveys…</span>
+        </div>
+      </div>
+
+      <!-- Live dataset stats strip -->
+      <div class="survey-stats" id="survey-stats">
+        <div class="stat-pill stat-total" id="stat-total">0 VIDs</div>
+        <div class="stat-pill stat-complete" id="stat-complete">0 Complete</div>
+        <div class="stat-pill stat-incomplete" id="stat-incomplete">0 Incomplete</div>
+        <div class="stat-pill stat-untouched" id="stat-untouched">0 Untouched</div>
+      </div>
+
+      <div class="survey-header-right">
+        <div class="survey-filter-wrap">
+          <div class="search-input-wrap">
+            <input type="text" id="survey-search" class="survey-search" placeholder="Filter by VID…" autocomplete="off">
+            <button type="button" id="survey-search-clear" class="search-clear hidden" onclick="clearSearch()"
+              title="Clear search">✕</button>
+          </div>
+          <select id="survey-filter" class="survey-filter" aria-label="Filter by status">
+            <option value="all">All statuses</option>
+            <option value="Complete">Complete</option>
+            <option value="Incomplete">Incomplete</option>
+            <option value="Not touched">Not touched</option>
+          </select>
+        </div>
+        <button class="btn-refresh" id="btn-refresh-surveys" onclick="loadSurveyList()" title="Refresh survey list">
+          <span class="refresh-icon">↻</span> Refresh
+        </button>
+        <button type="button" class="btn-theme-toggle" id="btn-theme-toggle" onclick="toggleTheme()"
+          title="Switch to dark mode" aria-label="Toggle theme">
+          <span class="theme-icon" id="theme-icon">🌙</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Storage preflight alert banner -->
+    <div id="storage-banner" class="storage-banner hidden">
+      <span class="storage-banner-icon">⚠️</span>
+      <span class="storage-banner-text">Warning: Target storage directory is not writable. Check folder
+        permissions.</span>
+    </div>
+
+    <main id="survey-list-wrap" class="survey-list-wrap">
+      <div id="survey-loading" class="survey-loading">
+        <div class="spinner-large"></div>
+        <span>Discovering survey datasets…</span>
+      </div>
+      <div id="survey-error" class="survey-error hidden"></div>
+      <div id="survey-table-container" class="survey-table-container hidden"></div>
+
+      <!-- Busy overlay: covers the table while delete / open is in flight -->
+      <div id="survey-busy-overlay" class="survey-busy-overlay hidden">
+        <div class="survey-busy-bar-track">
+          <div id="survey-busy-bar" class="survey-busy-bar-fill"></div>
+        </div>
+        <div class="survey-busy-content">
+          <div class="survey-busy-spinner"></div>
+          <span id="survey-busy-label" class="survey-busy-label">Working…</span>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ── Setup Modal (kept for legacy /api/new_task; hidden in new flow) ───── -->
+  <div id="setup-modal" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-icon">🎯</div>
+      <h2>Annotation Editor</h2>
+      <p class="modal-sub" id="modal-sub">Choose how you want to start</p>
+
+      <!-- Step 1: Mode picker -->
+      <div id="mode-picker" class="mode-picker">
+        <button class="mode-card" id="btn-new-task" onclick="selectMode('new')">
+          <span class="mode-card-icon">🆕</span>
+          <span class="mode-card-title">New Task</span>
+          <span class="mode-card-desc">Start fresh with a new dataset</span>
+        </button>
+        <button class="mode-card mode-card-continue" id="btn-continue-task" onclick="selectMode('continue')">
+          <span class="mode-card-icon">▶</span>
+          <span class="mode-card-title">Continue Task</span>
+          <span class="mode-card-desc">Resume from a previous log file</span>
+        </button>
+      </div>
+
+      <!-- Step 2a: New Task fields -->
+      <div id="new-task-fields" class="modal-fields hidden">
+        <div class="field-group">
+          <label for="setup-frames">
+            <span class="field-icon">📂</span>
+            Raw Frames Directory
+          </label>
+          <div class="input-wrap">
+            <input type="text" id="setup-frames" placeholder="e.g. D:\dataset\frames" autocomplete="off"
+              spellcheck="false">
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="setup-json">
+            <span class="field-icon">📄</span>
+            Annotation JSON File
+          </label>
+          <div class="input-wrap">
+            <input type="text" id="setup-json" placeholder="e.g. D:\dataset\annotations.json" autocomplete="off"
+              spellcheck="false">
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="setup-output">
+            <span class="field-icon">💾</span>
+            Output Directory
+          </label>
+          <div class="input-wrap">
+            <input type="text" id="setup-output" placeholder="e.g. D:\dataset\output" autocomplete="off"
+              spellcheck="false">
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 2b: Continue Task fields -->
+      <div id="continue-task-fields" class="modal-fields hidden">
+        <div class="field-group">
+          <label for="setup-logpath">
+            <span class="field-icon">📋</span>
+            Task Log File Path
+          </label>
+          <div class="input-wrap">
+            <input type="text" id="setup-logpath" placeholder="e.g. D:\dataset\output\logs\annotations_task.log"
+              autocomplete="off" spellcheck="false">
+          </div>
+        </div>
+        <div id="continue-info" class="continue-info hidden"></div>
+      </div>
+
+      <div id="setup-error" class="error-msg hidden"></div>
+
+      <div id="modal-actions" class="hidden">
+        <button class="btn-back" id="btn-back" onclick="backToModePicker()">← Back</button>
+        <button class="btn-primary" id="btn-load-dataset" onclick="submitSetup()">
+          <span id="btn-load-text">Load Dataset</span>
+          <span id="btn-load-spinner" class="spinner hidden"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Main Layout (hidden until a survey VID is opened) ────────────────── -->
+  <div id="main-layout" class="hidden">
+
+    <!-- Left sidebar: navigation + detection list -->
+    <aside id="sidebar">
+      <div class="sidebar-header">
+        <div class="header-left">
+          <button class="btn-icon btn-back-arrow" id="btn-back-surveys" onclick="closeSurvey()"
+            title="Back to Survey List" aria-label="Back to Survey List">
+            <span class="back-arrow-icon" id="back-arrow-icon">←</span>
+            <span class="back-spinner hidden" id="back-spinner"></span>
+          </button>
+          <span class="back-loader-text hidden" id="back-loader-text">Closing…</span>
+        </div>
+        <div class="header-right">
+          <span id="log-badge" class="log-badge hidden" title="Task log active">📋</span>
+          <button class="btn-header-action" title="Bulk delete by class" onclick="openBulkDeleteModal()">Bulk
+            delete</button>
+          <button class="btn-icon btn-settings" id="btn-settings-switcher" title="Switch Survey Dataset (Settings)"
+            onclick="openSurveySwitcher()" aria-label="Switch Survey Dataset">⚙</button>
+          <button type="button" class="btn-icon btn-theme-toggle-sidebar" onclick="toggleTheme()" title="Toggle theme"
+            aria-label="Toggle theme">
+            <span class="theme-icon">🌙</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Frame navigation -->
+      <div class="nav-section">
+        <div class="nav-counter">
+          Frame <span id="nav-current">—</span> / <span id="nav-total">—</span>
+        </div>
+        <div class="nav-row">
+          <button class="btn-nav" id="btn-prev" onclick="navigateFrame(-1)" title="Previous (←)">◀</button>
+          <input type="number" id="nav-jump" class="nav-jump" min="0" placeholder="idx" title="Jump to frame index">
+          <button class="btn-nav" id="btn-jump" onclick="jumpToFrame()" title="Jump">↵</button>
+          <button class="btn-nav" id="btn-next" onclick="navigateFrame(1)" title="Next (→)">▶</button>
+        </div>
+        <div class="nav-row undo-row">
+          <button class="btn-nav btn-undo" id="btn-undo" onclick="undo()" title="Undo (Ctrl+Z)" disabled>↶ Undo</button>
+          <button class="btn-nav btn-redo" id="btn-redo" onclick="redo()" title="Redo (Ctrl+Shift+Z)" disabled>↷
+            Redo</button>
+        </div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar" id="progress-bar"></div>
+        </div>
+      </div>
+
+      <!-- Tool section -->
+      <div class="tool-section">
+        <label class="small-label">Active tool</label>
+        <div class="tool-row">
+          <button class="btn-tool active" id="tool-select" onclick="setTool('select')" title="Select/move (S)">▣
+            Select</button>
+          <button class="btn-tool" id="tool-draw" onclick="setTool('draw')" title="Draw new box (N)">✚ Draw</button>
+        </div>
+        <div id="draw-class-row" class="draw-class-row hidden">
+          <label class="small-label">New box class</label>
+          <select id="draw-class"></select>
+        </div>
+        <div class="tool-row line-tool-row">
+          <button class="btn-tool btn-tool-line-normal" id="tool-geometry" onclick="setTool('geometry')"
+            title="Draw road geometry line (G)">
+            <span class="line-tool-dot line-dot-normal"></span> Road Line
+          </button>
+        </div>
+        <div id="geometry-draw-options" class="draw-class-row">
+          <span class="small-label">Tick encroachment to show the road line (default hidden)</span>
+        </div>
+      </div>
+
+      <!-- Detection list -->
+      <div class="det-list-header">
+        <span class="small-label">Detections (<span id="det-count">0</span>)</span>
+      </div>
+      <div id="detection-list" class="detection-list"></div>
+
+      <!-- Road geometry panel (collapsible accordion) -->
+      <div id="geometry-panel" class="geometry-panel">
+        <div class="line-list-header geometry-header" onclick="toggleGeometryPanel()"
+          title="Click to collapse / expand Road Geometry">
+          <span class="small-label geometry-header-title">
+            <span id="geom-panel-chevron" class="geom-chevron">▼</span>
+            Road geometry
+          </span>
+          <span id="geom-status-indicator" class="geom-mini-indicator hidden">● Line</span>
+        </div>
+        <div id="geometry-fields" class="geometry-fields">
+          <div id="geom-line-info" class="small-label">No road line drawn</div>
+          <label class="toggle-label">
+            <input type="checkbox" id="geom-encroachment-panel" onchange="onGeometryEncroachmentChange()">
+            Encroachment
+          </label>
+          <label class="small-label">Width (m)</label>
+          <input type="number" id="geom-width" step="0.1" min="0" onchange="onGeometryWidthChange()" placeholder="4.0">
+          <button class="btn-del" onclick="clearGeometry()">🗑 Clear line</button>
+        </div>
+      </div>
+
+      <!-- Save controls -->
+      <div class="save-section">
+        <button class="btn-save" onclick="saveCurrentFrame()" title="Save this frame (Ctrl+S)">💾 Save Frame</button>
+        <button class="btn-save-all" onclick="saveAllFrames()"
+          title="Render all frames with boxes and write to Clean_processed">💾 Processed</button>
+        <div id="save-status" class="save-status"></div>
+      </div>
+    </aside>
+
+    <!-- Main canvas area -->
+    <main id="canvas-area">
+      <div id="canvas-wrap">
+        <canvas id="main-canvas"></canvas>
+        <div id="canvas-overlay-msg" class="canvas-overlay hidden">Loading…</div>
+        <!-- Top-right Canvas HUD Overlays (Stitch Precision Geospatial) -->
+        <div class="canvas-top-right-hud">
+          <!-- Floating Resume Notification Pill -->
+          <div id="resume-banner" class="resume-hud-pill hidden" title="Dataset resume info">
+            <span class="resume-hud-icon">▶</span>
+            <span class="resume-hud-label">Resumed</span>
+            <span id="resume-vid" class="resume-hud-vid"></span>
+            <span id="resume-tag" class="resume-hud-tag"></span>
+            <span id="resume-text" class="hidden"></span>
+            <button type="button" class="resume-hud-close" onclick="hideResumeBanner()" title="Dismiss notification"
+              aria-label="Dismiss">✕</button>
+          </div>
+          <!-- Task in progress indicator when returning / closing -->
+          <div id="closing-hud-pill" class="closing-hud-pill hidden">
+            <span class="closing-spinner"></span>
+            <span class="closing-hud-text">Saving survey & returning…</span>
+          </div>
+
+          <!-- Encroachment badge – shown when current frame has ≥1 encroachment line -->
+          <div id="encroachment-badge" class="encroachment-badge hidden">⚠ Encroachment</div>
+        </div>
+      </div>
+
+      <!-- Selection info bar -->
+      <div id="info-bar" class="info-bar hidden">
+        <span id="sel-label">—</span>
+        <span id="sel-box">—</span>
+        <span id="sel-score">—</span>
+        <div class="info-actions">
+          <select id="sel-class-change" onchange="changeSelectedClass(this.value)"
+            oninput="changeSelectedClass(this.value)"></select>
+          <button class="btn-del" onclick="deleteSelected()">🗑 Delete</button>
+        </div>
+      </div>
+    </main>
+
+  </div>
+
+  <!-- ── Bulk Delete Modal ─────────────────────────────────────────────── -->
+  <div id="bulk-delete-modal" class="modal-overlay hidden">
+    <div class="modal-box modal-box-sm">
+      <h2>Bulk Delete</h2>
+      <p class="modal-sub">Remove every instance of a class across a frame range</p>
+
+      <div class="modal-fields">
+        <div class="field-group">
+          <label for="bulk-delete-class">
+            <span class="field-icon">🏷</span>
+            Class
+          </label>
+          <div class="input-wrap">
+            <select id="bulk-delete-class"></select>
+          </div>
+        </div>
+
+        <div class="bulk-delete-frame-row">
+          <div class="field-group">
+            <label for="bulk-delete-from">
+              <span class="field-icon">#</span>
+              From frame
+            </label>
+            <div class="input-wrap">
+              <input type="number" id="bulk-delete-from" min="0" step="1" placeholder="0">
+            </div>
+          </div>
+          <div class="field-group">
+            <label for="bulk-delete-to">
+              <span class="field-icon">#</span>
+              To frame
+            </label>
+            <div class="input-wrap">
+              <input type="number" id="bulk-delete-to" min="0" step="1" placeholder="0">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Bulk Delete Progress / Success Bar ── -->
+      <div id="bulk-delete-progress-wrap" class="bulk-progress-wrap hidden">
+        <div class="bulk-progress-bar-bg">
+          <div id="bulk-delete-progress-bar" class="bulk-progress-bar" style="width: 0%"></div>
+        </div>
+        <div id="bulk-delete-progress-text" class="bulk-progress-text">
+          <span id="bulk-delete-progress-label">Deleting annotations...</span>
+          <span id="bulk-delete-progress-percent">0%</span>
+        </div>
+      </div>
+
+      <p id="bulk-delete-hint" class="bulk-delete-hint"></p>
+      <div id="bulk-delete-error" class="error-msg hidden"></div>
+
+      <div class="modal-actions-row">
+        <button class="btn-back" id="btn-bulk-delete-cancel" onclick="closeBulkDeleteModal()">Cancel</button>
+        <button class="btn-danger" id="btn-bulk-delete-confirm" onclick="submitBulkDelete()">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Survey & Dataset Switcher Modal (Settings) ───────────────────────── -->
+  <div id="survey-switcher-modal" class="modal-overlay hidden">
+    <div class="modal-box modal-box-switcher">
+      <div class="switcher-header">
+        <div class="switcher-title-wrap">
+          <span class="switcher-icon">📂</span>
+          <div>
+            <h2 class="switcher-title">Switch Survey Dataset</h2>
+            <p class="switcher-sub">Select an active survey sequence or segment to edit</p>
+          </div>
+        </div>
+        <button type="button" class="btn-modal-close" onclick="closeSurveySwitcher()" title="Close (Esc)">✕</button>
+      </div>
+
+      <div class="switcher-search-wrap">
+        <input type="text" id="switcher-search" class="switcher-search-input"
+          placeholder="Search by VID, survey, or segment… (Esc to close)" autocomplete="off">
+        <button type="button" id="switcher-search-clear" class="search-clear hidden" onclick="clearSwitcherSearch()"
+          title="Clear search">✕</button>
+      </div>
+
+      <div id="switcher-loading" class="switcher-loading">
+        <div class="spinner"></div>
+        <span>Discovering survey datasets…</span>
+      </div>
+      <div id="switcher-error" class="error-msg hidden"></div>
+
+      <div id="switcher-list" class="switcher-list"></div>
+
+      <div class="switcher-footer">
+        <span class="switcher-hint">💡 Tip: Click any segment to switch directly</span>
+        <button type="button" class="btn-secondary" onclick="closeSurveySwitcher()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Save All Frames – Progress Overlay ─────────────────────────────── -->
+  <div id="save-progress-overlay" class="save-progress-overlay hidden">
+    <div class="save-progress-box">
+      <div class="save-progress-icon">💾</div>
+      <div id="save-progress-label" class="save-progress-label">Saving all frames…</div>
+      <div class="save-progress-track">
+        <div id="save-progress-bar" class="save-progress-fill" style="width:0%"></div>
+      </div>
+      <div id="save-progress-pct" class="save-progress-pct">0%</div>
+      <div class="save-progress-hint">Please wait — frames are being rendered and written to storage</div>
+    </div>
+  </div>
+
+  <!-- ── Toast notification ────────────────────────────────────────────── -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- ── Storage warning banner (shown when storage_writable is false) ───── -->
+  <div id="storage-banner" class="storage-banner hidden">
+    ⚠ Storage is <strong>not writable</strong>. Saving is disabled. Check server logs and permissions.
+  </div>
+
+  <script>window.EDITOR_BASE = {{ prefix | tojson }};</script>
+  <script src="{{ prefix }}/static/js/surveys.js"></script>
+  <script src="{{ prefix }}/static/js/editor.js"></script>
+</body>
+
+</html>

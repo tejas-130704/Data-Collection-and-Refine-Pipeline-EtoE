@@ -1,0 +1,5 @@
+python-dotenv
+requests
+opencv-python-headless
+huggingface_hub
+pillow
